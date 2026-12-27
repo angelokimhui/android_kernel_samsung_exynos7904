@@ -833,7 +833,8 @@ static void write_default_values(struct cgroup_subsys_state *css)
 	};
 	int i;
 
-	if (!css || !css->cgroup || !css->cgroup->kn || !css->cgroup->kn->name)
+	if (!css || !css->cgroup || !css->cgroup->kn ||
+	    !css->cgroup->kn->name)
 		return;
 
 	for (i = 0; i < ARRAY_SIZE(st_targets); i++) {
@@ -922,9 +923,15 @@ schedtune_boostgroup_release(struct schedtune *st)
 
 static int schedtune_css_online(struct cgroup_subsys_state *css)
 {
-	/* Early root css has no kernfs node yet (cgroup_init_early) */
-	if (!css || !css->cgroup || !css->cgroup->kn || !css->cgroup->kn->name)
+	/*
+	 * The root schedtune css is brought online during cgroup_init_subsys()
+	 * before root kn/cgroup is fully set up; skip it. Child cgroup css
+	 * (top-app/foreground/background) is linked and named by this point.
+	 */
+	if (!css || !css->parent || !css->cgroup || !css->cgroup->kn ||
+	    !css->cgroup->kn->name)
 		return 0;
+
 #ifdef CONFIG_STUNE_ASSIST
 	write_default_values(css);
 #endif
