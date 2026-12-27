@@ -158,6 +158,7 @@ void gpu_destroy_context(void *ctx)
 	mutex_unlock(&platform->gpu_vk_boost_lock);
 #endif
 #ifdef CONFIG_MALI_SEC_CL_BOOST
+    platform = (struct exynos_context *) kbdev->platform_context;
     platform->cl_boost_disable = false;
 #endif
 #endif /* MALI_SEC_PROBE_TEST */

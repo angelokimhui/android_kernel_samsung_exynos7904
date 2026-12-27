@@ -70,3 +70,11 @@ int sched_boost_handler(struct ctl_table *table, int write,
 done:
 	return ret;
 }
+
+#ifndef CONFIG_SCHED_HMP
+int set_hmp_boost(int enable)
+{
+	return 0;
+}
+EXPORT_SYMBOL_GPL(set_hmp_boost);
+#endif
