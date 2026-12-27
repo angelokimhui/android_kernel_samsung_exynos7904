@@ -3560,6 +3560,11 @@ static void dw_mci_cmdq_cmd_log(struct mmc_host *mmc, bool new_cmd,
 		log_ctx->idx = count;
 	}
 }
+#else
+static void dw_mci_cmdq_cmd_log(struct mmc_host *mmc, bool new_cmd,
+						struct cmdq_log_ctx *log_ctx)
+{
+}
 #endif
 
 static void dw_mci_cmdq_post_cqe_halt(struct mmc_host *mmc)
@@ -3697,12 +3702,11 @@ static int dw_mci_cmdq_crypto_engine_clear(struct mmc_host *mmc, void *desc)
 	return 0;
 }
 
-#if defined(CONFIG_MMC_DW_DEBUG)
-static void dw_mci_cmdq_cmd_log(struct mmc_host *mmc, bool new_cmd, u32 tag, u32 doorbell)
+static void dw_mci_cmdq_cmd_log(struct mmc_host *mmc, bool new_cmd,
+						struct cmdq_log_ctx *log_ctx)
 {
 
 }
-#endif
 
 static void dw_mci_cmdq_post_cqe_halt(struct mmc_host *mmc)
 {
