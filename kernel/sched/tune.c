@@ -833,6 +833,9 @@ static void write_default_values(struct cgroup_subsys_state *css)
 	};
 	int i;
 
+	if (!css || !css->cgroup || !css->cgroup->kn || !css->cgroup->kn->name)
+		return;
+
 	for (i = 0; i < ARRAY_SIZE(st_targets); i++) {
 		struct st_data tgt = st_targets[i];
 
@@ -853,6 +856,9 @@ static void write_default_values(struct cgroup_subsys_state *css)
 #ifdef CONFIG_DYNAMIC_STUNE_BOOST
 static void filterSchedtune(struct schedtune *sti, struct schedtune **sto_p, char *st_name)
 {
+	if (!sti || !sti->css.cgroup || !sti->css.cgroup->kn ||
+	    !sti->css.cgroup->kn->name)
+		return;
 	if (!strncmp(sti->css.cgroup->kn->name, st_name, strlen(st_name)))
 		*sto_p = sti;
 }
@@ -916,6 +922,9 @@ schedtune_boostgroup_release(struct schedtune *st)
 
 static int schedtune_css_online(struct cgroup_subsys_state *css)
 {
+	/* Early root css has no kernfs node yet (cgroup_init_early) */
+	if (!css || !css->cgroup || !css->cgroup->kn || !css->cgroup->kn->name)
+		return 0;
 #ifdef CONFIG_STUNE_ASSIST
 	write_default_values(css);
 #endif
