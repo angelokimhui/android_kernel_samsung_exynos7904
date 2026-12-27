@@ -50,18 +50,14 @@ jobs:
 
       - name: Enable ccache for cross compiler
         run: |
-          TC="$GITHUB_WORKSPACE/.toolchain/bin"
-          WRAP="$GITHUB_WORKSPACE/.ccache-bin"
-          rm -rf "$WRAP"
-          mkdir -p "$WRAP"
-          for f in "$TC"/*; do
-            name=$(basename "$f")
-            [ "$name" = "aarch64-linux-android-gcc" ] && continue
-            ln -sf "$f" "$WRAP/$name"
-          done
-          printf '%s\n' '#!/bin/sh' 'exec /usr/bin/ccache "$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-gcc" "$@"' > "$WRAP/aarch64-linux-android-gcc"
-          chmod +x "$WRAP/aarch64-linux-android-gcc"
-          "$WRAP/aarch64-linux-android-gcc" --version | head -1
+          BIN="$GITHUB_WORKSPACE/.toolchain/bin"
+          if [ ! -e "$BIN/aarch64-linux-android-gcc.orig" ]; then
+            mv "$BIN/aarch64-linux-android-gcc" "$BIN/aarch64-linux-android-gcc.orig"
+            printf '%s\n' '#!/bin/sh' 'exec /usr/bin/ccache "$GITHUB_WORKSPACE/.toolchain/bin/real-aarch64-linux-android-gcc" "$@"' > "$BIN/aarch64-linux-android-gcc"
+            chmod +x "$BIN/aarch64-linux-android-gcc"
+          fi
+          test -x "$BIN/real-aarch64-linux-android-gcc"
+          "$BIN/aarch64-linux-android-gcc" --version | head -1
           ccache --version | head -1
 
       - name: Restore kernel build cache
@@ -89,7 +85,7 @@ jobs:
           ANDROID_MAJOR_VERSION: "r"
         run: |
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/.ccache-bin/aarch64-linux-android-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-"
           export KBUILD_BUILD_USER=oc
           export KBUILD_BUILD_HOST=github
           export KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC"
