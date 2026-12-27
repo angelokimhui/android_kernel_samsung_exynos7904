@@ -90,7 +90,7 @@ jobs:
           export CROSS_COMPILE="$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-"
           export KBUILD_BUILD_USER=oc
           export KBUILD_BUILD_HOST=github
-          export KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC"
+          export KBUILD_BUILD_TIMESTAMP="Thu Jan 1 00:00:00 UTC 2026"
           export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
           export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
           export CCACHE_SLOPPINESS="time_macros,include_file_ctime,include_file_mtime"
@@ -127,6 +127,7 @@ jobs:
           sha256sum out/arch/arm64/boot/Image
           file out/arch/arm64/boot/Image || true
           grep -a -m1 -o 'Linux version 4\.4\.177-ArcticNebula' out/arch/arm64/boot/Image
+          grep -a -m1 -o 'SMP PREEMPT Thu Jan 1 00:00:00 UTC 2026' out/arch/arm64/boot/Image
 
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
