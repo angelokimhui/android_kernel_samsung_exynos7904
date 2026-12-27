@@ -610,9 +610,10 @@ static int __initdata do_skip_initramfs;
 
 static int __init skip_initramfs_param(char *str)
 {
-	if (*str)
-		return 0;
-	do_skip_initramfs = 1;
+	/* The Samsung bootloader passes skip_initramfs; honoring it skips the
+	 * Magisk initramfs and breaks root. Ignore the parameter so the ramdisk
+	 * is always unpacked. */
+	(void)str;
 	return 1;
 }
 __setup("skip_initramfs", skip_initramfs_param);

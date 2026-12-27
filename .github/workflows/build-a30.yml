@@ -8,6 +8,7 @@ on:
     paths:
       - 'drivers/cpufreq/exynos-acme.c'
       - 'drivers/gpu/arm/b_r25p1/platform/exynos/mali_kbase_platform.c'
+      - 'init/initramfs.c'
       - 'scripts/ci_incremental_mtimes.py'
       - '.github/workflows/build-a30.yml'
 
