@@ -6,11 +6,13 @@ on:
     branches:
       - a30-oc
     paths:
-      - 'drivers/cpufreq/exynos-acme.c'
-      - 'drivers/gpu/arm/b_r25p1/platform/exynos/mali_kbase_platform.c'
-      - 'drivers/gpu/arm/b_r26p0/platform/exynos/mali_kbase_platform.c'
+      - 'arch/arm64/configs/**'
+      - 'drivers/cpufreq/**'
+      - 'drivers/gpu/arm/b_r25p1/**'
+      - 'drivers/gpu/arm/b_r26p0/**'
       - 'drivers/thermal/of-thermal.c'
       - 'init/initramfs.c'
+      - 'kernel/sched/**'
       - 'scripts/ci_incremental_mtimes.py'
       - '.github/workflows/build-a30.yml'
 
@@ -67,17 +69,17 @@ jobs:
           path: |
             out
             build-meta.json
-          key: a30-build-v2-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-${{ github.sha }}
+          key: a30-build-v2-${{ github.sha }}
           restore-keys: |
-            a30-build-v2-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-
+            a30-build-v2-
 
       - name: Restore ccache
         uses: actions/cache@v4
         with:
           path: .ccache
-          key: a30-ccache-v1-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-${{ github.sha }}
+          key: a30-ccache-v1-${{ github.sha }}
           restore-keys: |
-            a30-ccache-v1-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-
+            a30-ccache-v1-
 
       - name: Build kernel Image (incremental)
         env:
@@ -109,8 +111,12 @@ jobs:
           echo "objects=$(find out -name '*.o' | wc -l) cmd_files=$(find out -name '.*.cmd' | wc -l)"
           stat -c '%Y %n' out/.config out/scripts/basic/fixdep out/scripts/basic/.fixdep.cmd init/main.c out/init/main.o 2>&1 || true
 
-          if [ ! -f out/.config ]; then
+          DEF_HASH=$(sha256sum arch/arm64/configs/exynos7885-a30_defconfig | awk '{print $1}')
+          echo "defconfig_sha256=$DEF_HASH"
+          if [ ! -f out/.config ] || [ "$(cat out/.defconfig.sha256 2>/dev/null)" != "$DEF_HASH" ]; then
+            echo "defconfig changed or missing; regenerating out/.config"
             make O=out ARCH=arm64 exynos7885-a30_defconfig
+            echo "$DEF_HASH" > out/.defconfig.sha256
           fi
           make O=out ARCH=arm64 HOSTCFLAGS="-fcommon -w" -j2 Image
           ccache -s || true
@@ -120,6 +126,7 @@ jobs:
           ls -lh out/arch/arm64/boot/Image
           sha256sum out/arch/arm64/boot/Image
           file out/arch/arm64/boot/Image || true
+          grep -a -m1 -o 'Linux version 4\.4\.177-ArcticNebula' out/arch/arm64/boot/Image
 
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
