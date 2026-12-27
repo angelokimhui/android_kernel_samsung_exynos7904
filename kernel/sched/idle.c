@@ -212,10 +212,7 @@ DEFINE_PER_CPU(bool, cpu_dead_idle);
  */
 static void cpu_idle_loop(void)
 {
-	int cpu = smp_processor_id();
-
 	while (1) {
-
 		int cpu = smp_processor_id();
 
 		/*
@@ -283,11 +280,6 @@ static void cpu_idle_loop(void)
 		 */
 		smp_mb__after_atomic();
 
-		/*
-		 * RCU relies on this call to be done outside of an RCU read-side
-		 * critical section.
-		 */
-		flush_smp_call_function_from_idle();
 		sched_ttwu_pending();
 		schedule_preempt_disabled();
 	}
