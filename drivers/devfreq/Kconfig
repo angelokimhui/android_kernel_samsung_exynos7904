@@ -80,6 +80,40 @@ config DEVFREQ_GOV_USERSPACE
 	  Otherwise, the governor does not change the frequnecy
 	  given at the initialization.
 
+config DEVFREQ_BOOST
+	bool "Devfreq Boost"
+	help
+	  Boosts the Exynos MIF/INT devfreq buses on input and screen wake to
+	  reduce frame drops and memory latency during touch/scroll and resume.
+
+if DEVFREQ_BOOST
+
+config DEVFREQ_INPUT_BOOST_DURATION_MS
+	int "Input boost duration"
+	default 100
+	help
+	  Input boost duration in milliseconds for all boostable devices.
+
+config DEVFREQ_WAKE_BOOST_DURATION_MS
+	int "Wake boost duration"
+	default 1000
+	help
+	  Wake boost duration in milliseconds for all boostable devices.
+
+config DEVFREQ_MIF_BOOST_FREQ
+	int "Boost freq for MIF device"
+	default 1352000
+	help
+	  Boost frequency for the Exynos MIF memory bus (kHz).
+
+config DEVFREQ_INT_BOOST_FREQ
+	int "Boost freq for INT device"
+	default 333000
+	help
+	  Boost frequency for the Exynos INT internal bus (kHz).
+
+endif
+
 comment "DEVFREQ Drivers"
 
 config ARM_EXYNOS_DEVFREQ

@@ -892,13 +892,6 @@ schedtune_css_alloc(struct cgroup_subsys_state *parent_css)
 	if (schedtune_boostgroup_init(st))
 		goto release;
 
-#ifdef CONFIG_STUNE_ASSIST
-	write_default_values(&st->css);
-#endif
-#ifdef CONFIG_DYNAMIC_STUNE_BOOST
-	filterSchedtune(st, &st_ta, "top-app");
-#endif
-
 	return &st->css;
 
 release:
@@ -921,6 +914,17 @@ schedtune_boostgroup_release(struct schedtune *st)
 	allocated_group[st->idx] = NULL;
 }
 
+static int schedtune_css_online(struct cgroup_subsys_state *css)
+{
+#ifdef CONFIG_STUNE_ASSIST
+	write_default_values(css);
+#endif
+#ifdef CONFIG_DYNAMIC_STUNE_BOOST
+	filterSchedtune(css_st(css), &st_ta, "top-app");
+#endif
+	return 0;
+}
+
 static void
 schedtune_css_free(struct cgroup_subsys_state *css)
 {
@@ -932,6 +936,7 @@ schedtune_css_free(struct cgroup_subsys_state *css)
 
 struct cgroup_subsys schedtune_cgrp_subsys = {
 	.css_alloc	= schedtune_css_alloc,
+	.css_online	= schedtune_css_online,
 	.css_free	= schedtune_css_free,
 	.can_attach     = schedtune_can_attach,
 	.cancel_attach  = schedtune_cancel_attach,

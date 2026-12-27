@@ -27,6 +27,7 @@
 #include <linux/io.h>
 #include <linux/sched.h>
 #include <linux/exynos-wd.h>
+#include <linux/devfreq_boost.h>
 
 #include <soc/samsung/exynos-devfreq.h>
 #include <soc/samsung/tmu.h>
@@ -2176,6 +2177,11 @@ static int exynos_devfreq_probe(struct platform_device *pdev)
 
 	data->devfreq->min_freq = data->min_freq;
 	data->devfreq->max_freq = data->max_freq;
+
+	if (data->devfreq_type == DEVFREQ_MIF)
+		devfreq_register_boost_device(DEVFREQ_BOOST_MIF, data->devfreq);
+	else if (data->devfreq_type == DEVFREQ_INT)
+		devfreq_register_boost_device(DEVFREQ_BOOST_INT, data->devfreq);
 
 	pm_qos_add_request(&data->sys_pm_qos_min, (int)data->pm_qos_class, data->min_freq);
 #ifdef CONFIG_ARM_EXYNOS_DEVFREQ_DEBUG

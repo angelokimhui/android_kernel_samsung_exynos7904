@@ -253,6 +253,12 @@ int update_devfreq(struct devfreq *devfreq)
 	if (err)
 		return err;
 
+	/* Apply input/wake devfreq boost (devfreq_boost driver) */
+	if (devfreq->max_boost)
+		freq = devfreq->max_freq ? devfreq->max_freq : ~0UL;
+	else if (devfreq->boost_freq && freq < devfreq->boost_freq)
+		freq = devfreq->boost_freq;
+
 #if defined(CONFIG_EXYNOS_DVFS_MANAGER)
 	err = find_exynos_devfreq_dm_type(devfreq->dev.parent, &dm_type);
 	if (err)
