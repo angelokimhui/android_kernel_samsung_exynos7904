@@ -1,0 +1,59 @@
+name: Build A30 kernel Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - a30-oc
+    paths:
+      - 'drivers/cpufreq/exynos-acme.c'
+      - 'drivers/gpu/arm/b_r25p1/platform/exynos/mali_kbase_platform.c'
+      - '.github/workflows/build-a30.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio curl device-tree-compiler flex \
+            libelf-dev libssl-dev perl python3 unzip zip
+
+      - name: Download AArch64 GCC 4.9 toolchain
+        run: |
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          curl -L --retry 3 -o "$RUNNER_TEMP/tc.tar.gz" \
+            "https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/archive/refs/heads/lineage-18.1.tar.gz"
+          tar -xzf "$RUNNER_TEMP/tc.tar.gz" -C "$RUNNER_TEMP/toolchain" --strip-components=1
+          ls -l "$RUNNER_TEMP/toolchain/bin/aarch64-linux-android-gcc"
+
+      - name: Build kernel Image
+        env:
+          PLATFORM_VERSION: "11"
+          ANDROID_MAJOR_VERSION: "r"
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE="$RUNNER_TEMP/toolchain/bin/aarch64-linux-android-"
+          make ARCH=arm64 exynos7885-a30_defconfig
+          make ARCH=arm64 -j2 Image
+
+      - name: Verify image
+        run: |
+          ls -lh arch/arm64/boot/Image
+          sha256sum arch/arm64/boot/Image
+          file arch/arm64/boot/Image || true
+
+      - name: Upload kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: a30-kernel-Image
+          path: arch/arm64/boot/Image
+          if-no-files-found: error
