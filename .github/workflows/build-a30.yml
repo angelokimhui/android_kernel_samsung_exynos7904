@@ -95,9 +95,12 @@ jobs:
 
           if [ -d out ] && [ -f build-meta.json ]; then
             echo "Cached out/ found; normalizing cached output timestamps"
-            # Must be newer than toolchain/system headers installed this run,
-            # but older than changed sources (set by ci_incremental_mtimes.py).
-            find out \( -type f -o -type l \) -exec touch -h {} +
+            # Stamp every cached out/ file with the SAME second-resolution time
+            # so .config/auto.conf stay equal (no silentoldconfig cascade), and
+            # so generated headers are newer than system headers installed this
+            # run but older than changed sources (set by ci_incremental_mtimes.py).
+            STAMP=$(date +%s)
+            find out -exec touch -h -d "@$STAMP" {} +
           fi
           python3 scripts/ci_incremental_mtimes.py
 

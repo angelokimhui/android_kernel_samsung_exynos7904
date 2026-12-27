@@ -15,7 +15,7 @@ import time
 OUT = 'out'
 META = 'build-meta.json'
 T_UNCHANGED = 946684800   # 2000-01-01 UTC
-T_CHANGED = time.time() + 1
+T_CHANGED = time.time()
 
 incremental = os.path.isdir(OUT) and os.path.exists(META)
 if os.path.isdir(OUT) and not os.path.exists(META):
