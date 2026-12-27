@@ -43,7 +43,7 @@ jobs:
           export ARCH=arm64
           export CROSS_COMPILE="$RUNNER_TEMP/toolchain/bin/aarch64-linux-android-"
           make ARCH=arm64 exynos7885-a30_defconfig
-          make ARCH=arm64 -j2 Image
+          make ARCH=arm64 HOSTCFLAGS="-fcommon -w" -j2 Image
 
       - name: Verify image
         run: |
