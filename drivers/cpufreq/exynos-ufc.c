@@ -80,7 +80,7 @@ static ssize_t show_cpufreq_min_limit(struct kobject *kobj,
 	return snprintf(buf, PAGE_SIZE, "%d\n", ufc_req.last_min_input);
 }
 
-#ifdef CONFIG_SCHED_HMP
+#if defined(CONFIG_SCHED_HMP) || defined(CONFIG_SCHED_WALT)
 static bool hmp_boost;
 static void control_hmp_boost(bool enable)
 {

@@ -20,6 +20,9 @@ int schedtune_task_boost_rcu_locked(struct task_struct *tsk);
 
 int schedtune_prefer_idle(struct task_struct *tsk);
 
+void schedtune_set_eas_boost(int boost);
+int schedtune_get_eas_boost(void);
+
 void schedtune_exit_task(struct task_struct *tsk);
 
 void schedtune_enqueue_task(struct task_struct *p, int cpu);
@@ -52,5 +55,7 @@ int schedtune_accept_deltas(int nrg_delta, int cap_delta,
 #define schedtune_dequeue_task(task, cpu) do { } while (0)
 
 #define schedtune_accept_deltas(nrg_delta, cap_delta, task) nrg_delta
+#define schedtune_set_eas_boost(boost) do { } while (0)
+#define schedtune_get_eas_boost() 0
 
 #endif /* CONFIG_SCHED_TUNE */

@@ -43,8 +43,10 @@ static struct gb_qos_request gb_req = {
 static struct gb_qos_request gb_req = {
 		.name = "ehmp_boost",
 };
-#elif defined(CONFIG_SCHED_HMP)
+#elif defined(CONFIG_SCHED_HMP) || defined(CONFIG_SCHED_WALT)
 extern int set_hmp_boost(int enable);
+extern int set_hmp_aggressive_up_migration(int enable);
+extern int set_hmp_aggressive_yield(int enable);
 #endif
 
 /* MALI_SEC_INTEGRATION */
@@ -142,7 +144,7 @@ void gpu_destroy_context(void *ctx)
 	}
 
 	mutex_unlock(&platform->gpu_sched_hmp_lock);
-#elif defined(CONFIG_SCHED_HMP)
+#elif defined(CONFIG_SCHED_HMP) || defined(CONFIG_SCHED_WALT)
     platform = (struct exynos_context *) kbdev->platform_context;
     mutex_lock(&platform->gpu_sched_hmp_lock);
     if (platform->ctx_need_qos) {
@@ -221,7 +223,7 @@ int gpu_vendor_dispatch(struct kbase_context *kctx, u32 flags)
 			}
 			mutex_unlock(&platform->gpu_sched_hmp_lock);
 			gpu_pm_qos_command(platform, GPU_CONTROL_PM_QOS_EGL_SET);
-#elif defined(CONFIG_SCHED_HMP)
+#elif defined(CONFIG_SCHED_HMP) || defined(CONFIG_SCHED_WALT)
 			mutex_lock(&platform->gpu_sched_hmp_lock);
 			if (!platform->ctx_need_qos) {
 				platform->ctx_need_qos = true;
@@ -255,7 +257,7 @@ int gpu_vendor_dispatch(struct kbase_context *kctx, u32 flags)
 			}
 			mutex_unlock(&platform->gpu_sched_hmp_lock);
 			gpu_pm_qos_command(platform, GPU_CONTROL_PM_QOS_EGL_RESET);
-#elif defined(CONFIG_SCHED_HMP)
+#elif defined(CONFIG_SCHED_HMP) || defined(CONFIG_SCHED_WALT)
 			mutex_lock(&platform->gpu_sched_hmp_lock);
 			if (platform->ctx_need_qos) {
 				platform->ctx_need_qos = false;

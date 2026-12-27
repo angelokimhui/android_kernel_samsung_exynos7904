@@ -23,6 +23,23 @@ bool dsb_boosting = false;
 
 unsigned int sysctl_sched_cfs_boost __read_mostly;
 
+/* Global transient boost level (0..100) used by HMP/perf compatibility shim */
+static int eas_global_boost __read_mostly;
+
+void schedtune_set_eas_boost(int boost)
+{
+	if (boost < 0)
+		boost = 0;
+	else if (boost > 100)
+		boost = 100;
+	WRITE_ONCE(eas_global_boost, boost);
+}
+
+int schedtune_get_eas_boost(void)
+{
+	return READ_ONCE(eas_global_boost);
+}
+
 extern struct reciprocal_value schedtune_spc_rdiv;
 extern struct target_nrg schedtune_target_nrg;
 
@@ -568,9 +585,13 @@ void schedtune_exit_task(struct task_struct *tsk)
 int schedtune_cpu_boost(int cpu)
 {
 	struct boost_groups *bg;
+	int boost;
 
 	bg = &per_cpu(cpu_boost_groups, cpu);
-	return bg->boost_max;
+	boost = READ_ONCE(eas_global_boost);
+	if (bg->boost_max > boost)
+		boost = bg->boost_max;
+	return boost;
 }
 
 int schedtune_task_boost(struct task_struct *p)
@@ -578,8 +599,8 @@ int schedtune_task_boost(struct task_struct *p)
 	struct schedtune *st;
 	int task_boost;
 
-	if (!unlikely(schedtune_initialized))
-		return 0;
+	if (unlikely(!schedtune_initialized))
+		return READ_ONCE(eas_global_boost);
 
 	/* Get task boost value */
 	rcu_read_lock();
@@ -587,6 +608,8 @@ int schedtune_task_boost(struct task_struct *p)
 	task_boost = st->boost;
 	rcu_read_unlock();
 
+	if (READ_ONCE(eas_global_boost) > task_boost)
+		task_boost = READ_ONCE(eas_global_boost);
 	return task_boost;
 }
 
@@ -599,11 +622,13 @@ int schedtune_task_boost_rcu_locked(struct task_struct *p)
 	int task_boost;
 
 	if (unlikely(!schedtune_initialized))
-		return 0;
+		return READ_ONCE(eas_global_boost);
 
 	/* Get task boost value */
 	st = task_schedtune(p);
 	task_boost = st->boost;
+	if (READ_ONCE(eas_global_boost) > task_boost)
+		task_boost = READ_ONCE(eas_global_boost);
 
 	return task_boost;
 }
