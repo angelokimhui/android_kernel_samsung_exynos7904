@@ -64,20 +64,21 @@ jobs:
 
       - name: Restore kernel build cache
         id: build-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             out
             build-meta.json
-          key: a30-build-v2-${{ github.sha }}
+          key: a30-build-v2-${{ github.sha }}-run-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             a30-build-v2-
 
       - name: Restore ccache
-        uses: actions/cache@v4
+        id: ccache-cache
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: a30-ccache-v1-${{ github.sha }}
+          key: a30-ccache-v1-${{ github.sha }}-run-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             a30-ccache-v1-
 
@@ -135,3 +136,21 @@ jobs:
           name: a30-kernel-Image
           path: out/arch/arm64/boot/Image
           if-no-files-found: error
+
+      - name: Save kernel build cache (always, including failed builds)
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            out
+            build-meta.json
+          key: a30-build-v2-${{ github.sha }}-run-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save ccache (always, including failed builds)
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: a30-ccache-v1-${{ github.sha }}-run-${{ github.run_id }}-${{ github.run_attempt }}
