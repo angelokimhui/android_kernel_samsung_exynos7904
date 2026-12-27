@@ -539,6 +539,6 @@ void __init init_cpu_topology(void)
 	}
 
 	arch_get_fast_and_slow_cpus(&hmp_fast_cpu_mask, &hmp_slow_cpu_mask);
-	init_sched_energy_costs();
 	init_fallback_cpu_capacities();
+	init_sched_energy_costs();
 }

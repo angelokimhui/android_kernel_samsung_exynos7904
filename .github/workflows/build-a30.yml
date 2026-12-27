@@ -127,7 +127,7 @@ jobs:
           ls -lh out/arch/arm64/boot/Image
           sha256sum out/arch/arm64/boot/Image
           file out/arch/arm64/boot/Image || true
-          grep -a -m1 -o 'Linux version 4\.4\.177-ArcticNebula' out/arch/arm64/boot/Image
+          grep -a -m1 -o 'Linux version 4\.4\.177-ArcticNebula-EAS' out/arch/arm64/boot/Image
           grep -a -m1 -o 'SMP PREEMPT Thu Jan 1 00:00:00 UTC 2026' out/arch/arm64/boot/Image
 
       - name: Upload kernel Image

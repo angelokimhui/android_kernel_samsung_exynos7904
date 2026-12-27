@@ -29,6 +29,8 @@
 #include <linux/cpu.h>
 #include <linux/pm_opp.h>
 #include <linux/platform_device.h>
+#include <linux/kernel.h>
+#include <asm/topology.h>
 
 #include "sched.h"
 
@@ -51,6 +53,92 @@ static void free_resources(void)
 	}
 }
 
+static const unsigned int fallback_little_freqs[] = {
+	208000, 343000, 449000, 546000, 676000, 757000,
+	839000, 902000, 1014000, 1144000, 1248000, 1352000,
+	1482000, 1586000,
+};
+
+static const unsigned int fallback_big_freqs[] = {
+	728000, 936000, 1144000, 1352000, 1560000, 1664000,
+	1768000, 1872000, 1976000, 2080000, 2184000,
+};
+
+static unsigned int fallback_power(unsigned int freq, unsigned int max_freq,
+				   unsigned int base, unsigned int max_power)
+{
+	u64 r = ((u64)freq << 10) / max_freq;
+	u64 r2 = (r * r) >> 10;
+
+	return base + (unsigned int)(((u64)(max_power - base) * r2) >> 10);
+}
+
+static int fallback_alloc_sge(int cpu, int sd_level, int big)
+{
+	const unsigned int *freqs = big ? fallback_big_freqs : fallback_little_freqs;
+	int nfreqs = big ? ARRAY_SIZE(fallback_big_freqs) :
+			   ARRAY_SIZE(fallback_little_freqs);
+	unsigned int max_freq = freqs[nfreqs - 1];
+	unsigned int base = big ? 30 : 20;
+	unsigned int max_power = big ? 1100 : 450;
+	unsigned int max_eff = 5035;
+	unsigned long eff = arch_get_cpu_efficiency(cpu);
+	unsigned long max_cap;
+	struct capacity_state *cap_states;
+	struct idle_state *idle_states;
+	struct sched_group_energy *sge;
+	int i;
+
+	max_cap = DIV_ROUND_UP(SCHED_CAPACITY_SCALE * max_freq, 2184000);
+	max_cap = DIV_ROUND_UP(max_cap * eff, max_eff);
+
+	sge = kcalloc(1, sizeof(*sge), GFP_NOWAIT);
+	cap_states = kcalloc(nfreqs, sizeof(*cap_states), GFP_NOWAIT);
+	idle_states = kcalloc(3, sizeof(*idle_states), GFP_NOWAIT);
+	if (!sge || !cap_states || !idle_states) {
+		kfree(sge); kfree(cap_states); kfree(idle_states);
+		return -ENOMEM;
+	}
+
+	for (i = 0; i < nfreqs; i++) {
+		cap_states[i].frequency = freqs[i];
+		cap_states[i].cap = DIV_ROUND_UP(max_cap * freqs[i], max_freq);
+		cap_states[i].power = fallback_power(freqs[i], max_freq,
+						     base, max_power);
+	}
+
+	idle_states[0].power = big ? 130 : 80;
+	idle_states[1].power = big ? 70 : 40;
+	idle_states[2].power = big ? 30 : 20;
+
+	sge->nr_cap_states = nfreqs;
+	sge->cap_states = cap_states;
+	sge->nr_idle_states = 3;
+	sge->idle_states = idle_states;
+	sge_array[cpu][sd_level] = sge;
+	return 0;
+}
+
+static void init_sched_energy_fallback(void)
+{
+	int cpu, ret;
+
+	for_each_possible_cpu(cpu) {
+		int big = arch_get_cpu_efficiency(cpu) >= 4096;
+		ret = fallback_alloc_sge(cpu, SD_LEVEL0, big);
+		if (ret)
+			goto out;
+		ret = fallback_alloc_sge(cpu, SD_LEVEL1, big);
+		if (ret)
+			goto out;
+	}
+	pr_info("Sched-energy-costs: installed built-in A30 fallback model\n");
+	return;
+out:
+	pr_warn("Sched-energy-costs: fallback allocation failed\n");
+	free_resources();
+}
+
 void init_sched_energy_costs(void)
 {
 	struct device_node *cn, *cp;
@@ -60,6 +148,22 @@ void init_sched_energy_costs(void)
 	const struct property *prop;
 	int sd_level, i, nstates, cpu;
 	const __be32 *val;
+	bool have_dt_energy = of_have_populated_dt();
+
+	if (have_dt_energy) {
+		for_each_possible_cpu(cpu) {
+			cn = of_get_cpu_node(cpu, NULL);
+			if (!cn || !of_find_property(cn, "sched-energy-costs", NULL)) {
+				pr_info("CPU%d has no sched-energy-costs in DT; using built-in A30 energy model\n", cpu);
+				have_dt_energy = false;
+				break;
+			}
+		}
+	}
+	if (!have_dt_energy) {
+		init_sched_energy_fallback();
+		return;
+	}
 
 	for_each_possible_cpu(cpu) {
 		cn = of_get_cpu_node(cpu, NULL);
