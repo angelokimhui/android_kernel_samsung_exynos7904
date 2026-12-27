@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """Prepare source mtimes so an out-of-tree kernel build can reuse cached objects.
 
-Cached files under out/ are normalized to 2001-01-01 by the workflow.
-Unchanged tracked source files get 2000-01-01 (older than cached objects, so make
-skips them); changed/new files get 2002-01-01 (newer than cached objects, so make
-rebuilds them). A manifest of git blob hashes is saved as build-meta.json.
+Cached files under out/ are touched to the current time by the workflow (after
+apt installed system headers). Unchanged tracked source files get 2000-01-01
+(older than cached objects and system headers, so make skips them); changed/new
+files get the current time after the out/ touch (newer than cached objects, so
+make rebuilds them). A manifest of git blob hashes is saved as build-meta.json.
 """
 import json
 import os
 import subprocess
+import time
 
 OUT = 'out'
 META = 'build-meta.json'
 T_UNCHANGED = 946684800   # 2000-01-01 UTC
-T_CHANGED = 1009843200    # 2002-01-01 UTC
+T_CHANGED = time.time() + 1
 
 incremental = os.path.isdir(OUT) and os.path.exists(META)
 if os.path.isdir(OUT) and not os.path.exists(META):

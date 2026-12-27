@@ -95,7 +95,9 @@ jobs:
 
           if [ -d out ] && [ -f build-meta.json ]; then
             echo "Cached out/ found; normalizing cached output timestamps"
-            find out \( -type f -o -type l \) -exec touch -h -d '@978307200' {} +
+            # Must be newer than toolchain/system headers installed this run,
+            # but older than changed sources (set by ci_incremental_mtimes.py).
+            find out \( -type f -o -type l \) -exec touch -h {} +
           fi
           python3 scripts/ci_incremental_mtimes.py
 
