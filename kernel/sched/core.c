@@ -94,6 +94,14 @@
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/sched.h>
+#ifndef smp_cond_acquire
+#define smp_cond_acquire(cond) do { \
+	while (!(cond)) \
+		cpu_relax(); \
+	smp_rmb(); \
+} while (0)
+#endif
+
 #include "walt.h"
 
 DEFINE_MUTEX(sched_domains_mutex);
@@ -4831,14 +4839,6 @@ long sched_getaffinity(pid_t pid, struct cpumask *mask)
 	raw_spin_lock_irqsave(&p->pi_lock, flags);
 	cpumask_and(mask, &p->cpus_allowed, cpu_active_mask);
 
-	/*
-	 * The userspace tasks are forbidden to run on
-	 * isolated CPUs. So exclude isolated CPUs from
-	 * the getaffinity.
-	 */
-	if (!(p->flags & PF_KTHREAD))
-		cpumask_andnot(mask, mask, cpu_isolated_mask);
-
 	raw_spin_unlock_irqrestore(&p->pi_lock, flags);
 
 out_unlock:
@@ -8844,7 +8844,7 @@ static void cpu_cgroup_css_free(struct cgroup_subsys_state *css)
  * This is called before wake_up_new_task(), therefore we really only
  * have to set its group bits, all the other stuff does not apply.
  */
-static void cpu_cgroup_fork(struct task_struct *task)
+static void cpu_cgroup_fork(struct task_struct *task, void *priv)
 {
 	unsigned long flags;
 	struct rq *rq;
