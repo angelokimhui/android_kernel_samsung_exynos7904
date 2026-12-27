@@ -7890,7 +7890,8 @@ static int detach_tasks(struct lb_env *env)
 		if (sched_feat(LB_MIN) && load < 16 && !env->sd->nr_balance_failed)
 			goto next;
 
-		if ((load / 2) > env->imbalance)
+		if (((cpu_rq(env->src_cpu)->nr_running > 2)) &&
+				((load / 2) > env->imbalance))
 			goto next;
 
 		detach_task(p, env);
