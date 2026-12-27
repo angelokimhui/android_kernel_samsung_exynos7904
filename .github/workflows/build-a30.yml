@@ -50,13 +50,18 @@ jobs:
 
       - name: Enable ccache for cross compiler
         run: |
-          BIN="$GITHUB_WORKSPACE/.toolchain/bin"
-          if [ ! -e "$BIN/aarch64-linux-android-gcc.real" ]; then
-            mv "$BIN/aarch64-linux-android-gcc" "$BIN/aarch64-linux-android-gcc.real"
-            printf '%s\n' '#!/bin/sh' 'exec /usr/bin/ccache "$(dirname "$0")/aarch64-linux-android-gcc.real" "$@"' > "$BIN/aarch64-linux-android-gcc"
-            chmod +x "$BIN/aarch64-linux-android-gcc"
-          fi
-          "$BIN/aarch64-linux-android-gcc" --version | head -1
+          TC="$GITHUB_WORKSPACE/.toolchain/bin"
+          WRAP="$GITHUB_WORKSPACE/.ccache-bin"
+          rm -rf "$WRAP"
+          mkdir -p "$WRAP"
+          for f in "$TC"/*; do
+            name=$(basename "$f")
+            [ "$name" = "aarch64-linux-android-gcc" ] && continue
+            ln -sf "$f" "$WRAP/$name"
+          done
+          printf '%s\n' '#!/bin/sh' 'exec /usr/bin/ccache "$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-gcc" "$@"' > "$WRAP/aarch64-linux-android-gcc"
+          chmod +x "$WRAP/aarch64-linux-android-gcc"
+          "$WRAP/aarch64-linux-android-gcc" --version | head -1
           ccache --version | head -1
 
       - name: Restore kernel build cache
@@ -84,7 +89,7 @@ jobs:
           ANDROID_MAJOR_VERSION: "r"
         run: |
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/.ccache-bin/aarch64-linux-android-"
           export KBUILD_BUILD_USER=oc
           export KBUILD_BUILD_HOST=github
           export KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC"
@@ -102,7 +107,6 @@ jobs:
           ls -la out/.config out/scripts/basic/fixdep out/scripts/basic/.fixdep.cmd init/main.c out/init/main.o 2>&1 || true
           echo "objects=$(find out -name '*.o' | wc -l) cmd_files=$(find out -name '.*.cmd' | wc -l)"
           stat -c '%Y %n' out/.config out/scripts/basic/fixdep out/scripts/basic/.fixdep.cmd init/main.c out/init/main.o 2>&1 || true
-          ccache -s || true
 
           if [ ! -f out/.config ]; then
             make O=out ARCH=arm64 exynos7885-a30_defconfig
