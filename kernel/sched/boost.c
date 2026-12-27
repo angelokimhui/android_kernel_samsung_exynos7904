@@ -289,11 +289,10 @@ struct hmp_kobj_attr {
 	int id;
 };
 
-static ssize_t hmp_attr_show(struct kobject *kobj, struct attribute *attr,
+static ssize_t hmp_attr_show(struct kobject *kobj, struct kobj_attribute *attr,
 			     char *buf)
 {
-	struct hmp_kobj_attr *ha = container_of(attr, struct hmp_kobj_attr,
-					       attr.attr);
+	struct hmp_kobj_attr *ha = container_of(attr, struct hmp_kobj_attr, attr);
 	int val = 0;
 
 	switch (ha->id) {
@@ -318,11 +317,10 @@ static ssize_t hmp_attr_show(struct kobject *kobj, struct attribute *attr,
 	return scnprintf(buf, PAGE_SIZE, "%d\n", val);
 }
 
-static ssize_t hmp_attr_store(struct kobject *kobj, struct attribute *attr,
+static ssize_t hmp_attr_store(struct kobject *kobj, struct kobj_attribute *attr,
 			      const char *buf, size_t count)
 {
-	struct hmp_kobj_attr *ha = container_of(attr, struct hmp_kobj_attr,
-					       attr.attr);
+	struct hmp_kobj_attr *ha = container_of(attr, struct hmp_kobj_attr, attr);
 	unsigned long flags;
 	int val, ret = 0;
 
