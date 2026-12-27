@@ -562,23 +562,6 @@ thermal_zone_of_sensor_register(struct device *dev, int sensor_id, void *data,
 				goto ect_exit;
 			}
 
-			if (!strcasecmp(tzd->type, "LITTLE")) {
-				/* Scale ECT LITTLE thermal table to the 1898 MHz overclock:
-				 * 1690->1898, 1352->1482, 1144->1248, 902->1014, 208->208. */
-				for (i = 0; i < function->num_of_range; i++) {
-					u32 freq = function->range_list[i].max_frequency;
-					if (freq >= 1690000)
-						freq = 1898000;
-					else if (freq >= 1352000)
-						freq = 1482000;
-					else if (freq >= 1144000)
-						freq = 1248000;
-					else if (freq >= 902000)
-						freq = 1014000;
-					function->range_list[i].max_frequency = freq;
-				}
-			}
-
 			__tz->ntrips = __tz->num_tbps = function->num_of_range;
 			dev_info(dev, "Trip count parsed from ECT : %d, zone : %s", function->num_of_range, tzd->type);
 
