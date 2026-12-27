@@ -10,6 +10,8 @@
 #include <linux/input.h>
 #include <linux/kthread.h>
 
+extern int update_devfreq(struct devfreq *devfreq);
+
 enum {
 	SCREEN_OFF,
 	INPUT_BOOST,
@@ -34,23 +36,27 @@ struct df_boost_drv {
 static void devfreq_input_unboost(struct work_struct *work);
 static void devfreq_max_unboost(struct work_struct *work);
 
-#define BOOST_DEV_INIT(b, dev, freq) .devices[dev] = {				\
-	.input_unboost =							\
-		__DELAYED_WORK_INITIALIZER((b).devices[dev].input_unboost,	\
-					   devfreq_input_unboost, 0),		\
-	.max_unboost =								\
-		__DELAYED_WORK_INITIALIZER((b).devices[dev].max_unboost,	\
-					   devfreq_max_unboost, 0),		\
-	.boost_waitq =								\
-		__WAIT_QUEUE_HEAD_INITIALIZER((b).devices[dev].boost_waitq),	\
-	.boost_freq = freq							\
-}
+#define BOOST_DEV_INIT(idx, freq)						\
+	[idx] = {								\
+		.input_unboost =						\
+			__DELAYED_WORK_INITIALIZER(				\
+				df_boost_drv_g.devices[idx].input_unboost,	\
+				devfreq_input_unboost, 0),			\
+		.max_unboost =							\
+			__DELAYED_WORK_INITIALIZER(				\
+				df_boost_drv_g.devices[idx].max_unboost,	\
+				devfreq_max_unboost, 0),			\
+		.boost_waitq =							\
+			__WAIT_QUEUE_HEAD_INITIALIZER(				\
+				df_boost_drv_g.devices[idx].boost_waitq),	\
+		.boost_freq = freq,						\
+	}
 
 static struct df_boost_drv df_boost_drv_g __read_mostly = {
-	BOOST_DEV_INIT(df_boost_drv_g, DEVFREQ_BOOST_MIF,
-		       CONFIG_DEVFREQ_MIF_BOOST_FREQ),
-	BOOST_DEV_INIT(df_boost_drv_g, DEVFREQ_BOOST_INT,
-		       CONFIG_DEVFREQ_INT_BOOST_FREQ)
+	.devices = {
+		BOOST_DEV_INIT(DEVFREQ_BOOST_MIF, CONFIG_DEVFREQ_MIF_BOOST_FREQ),
+		BOOST_DEV_INIT(DEVFREQ_BOOST_INT, CONFIG_DEVFREQ_INT_BOOST_FREQ),
+	},
 };
 
 static void __devfreq_boost_kick(struct boost_dev *b)
