@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential cpio curl device-tree-compiler flex \
+            bc bison build-essential ccache cpio curl device-tree-compiler flex \
             libelf-dev libssl-dev perl python3 unzip zip
 
       - name: Restore toolchain cache
@@ -48,6 +48,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/tc.tar.gz" -C .toolchain --strip-components=1
           test -x .toolchain/bin/aarch64-linux-android-gcc
 
+      - name: Enable ccache for cross compiler
+        run: |
+          BIN="$GITHUB_WORKSPACE/.toolchain/bin"
+          if [ ! -e "$BIN/aarch64-linux-android-gcc.real" ]; then
+            mv "$BIN/aarch64-linux-android-gcc" "$BIN/aarch64-linux-android-gcc.real"
+            printf '%s\n' '#!/bin/sh' 'exec /usr/bin/ccache "$(dirname "$0")/aarch64-linux-android-gcc.real" "$@"' > "$BIN/aarch64-linux-android-gcc"
+            chmod +x "$BIN/aarch64-linux-android-gcc"
+          fi
+          "$BIN/aarch64-linux-android-gcc" --version | head -1
+          ccache --version | head -1
+
       - name: Restore kernel build cache
         id: build-cache
         uses: actions/cache@v4
@@ -59,6 +70,14 @@ jobs:
           restore-keys: |
             a30-build-v2-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-
 
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: a30-ccache-v1-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-${{ github.sha }}
+          restore-keys: |
+            a30-ccache-v1-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-
+
       - name: Build kernel Image (incremental)
         env:
           PLATFORM_VERSION: "11"
@@ -69,6 +88,9 @@ jobs:
           export KBUILD_BUILD_USER=oc
           export KBUILD_BUILD_HOST=github
           export KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC"
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          export CCACHE_SLOPPINESS="time_macros,include_file_ctime,include_file_mtime"
 
           if [ -d out ] && [ -f build-meta.json ]; then
             echo "Cached out/ found; normalizing cached output timestamps"
@@ -76,10 +98,17 @@ jobs:
           fi
           python3 scripts/ci_incremental_mtimes.py
 
+          echo "=== cache diagnostics ==="
+          ls -la out/.config out/scripts/basic/fixdep out/scripts/basic/.fixdep.cmd init/main.c out/init/main.o 2>&1 || true
+          echo "objects=$(find out -name '*.o' | wc -l) cmd_files=$(find out -name '.*.cmd' | wc -l)"
+          stat -c '%Y %n' out/.config out/scripts/basic/fixdep out/scripts/basic/.fixdep.cmd init/main.c out/init/main.o 2>&1 || true
+          ccache -s || true
+
           if [ ! -f out/.config ]; then
             make O=out ARCH=arm64 exynos7885-a30_defconfig
           fi
           make O=out ARCH=arm64 HOSTCFLAGS="-fcommon -w" -j2 Image
+          ccache -s || true
 
       - name: Verify image
         run: |
