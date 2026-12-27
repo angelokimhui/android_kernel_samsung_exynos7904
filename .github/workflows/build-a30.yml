@@ -8,6 +8,7 @@ on:
     paths:
       - 'drivers/cpufreq/exynos-acme.c'
       - 'drivers/gpu/arm/b_r25p1/platform/exynos/mali_kbase_platform.c'
+      - 'scripts/ci_incremental_mtimes.py'
       - '.github/workflows/build-a30.yml'
 
 jobs:
@@ -27,33 +28,65 @@ jobs:
             bc bison build-essential cpio curl device-tree-compiler flex \
             libelf-dev libssl-dev perl python3 unzip zip
 
+      - name: Restore toolchain cache
+        id: toolchain-cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: a30-toolchain-gcc49-lineage-18.1-v1
+
       - name: Download AArch64 GCC 4.9 toolchain
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$RUNNER_TEMP/toolchain"
+          rm -rf .toolchain
+          mkdir -p .toolchain
           curl -L --retry 3 -o "$RUNNER_TEMP/tc.tar.gz" \
             "https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/archive/refs/heads/lineage-18.1.tar.gz"
-          tar -xzf "$RUNNER_TEMP/tc.tar.gz" -C "$RUNNER_TEMP/toolchain" --strip-components=1
-          ls -l "$RUNNER_TEMP/toolchain/bin/aarch64-linux-android-gcc"
+          tar -xzf "$RUNNER_TEMP/tc.tar.gz" -C .toolchain --strip-components=1
+          test -x .toolchain/bin/aarch64-linux-android-gcc
 
-      - name: Build kernel Image
+      - name: Restore kernel build cache
+        id: build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            out
+            build-meta.json
+          key: a30-build-v2-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-${{ github.sha }}
+          restore-keys: |
+            a30-build-v2-${{ hashFiles('arch/arm64/configs/exynos7885-a30_defconfig') }}-
+
+      - name: Build kernel Image (incremental)
         env:
           PLATFORM_VERSION: "11"
           ANDROID_MAJOR_VERSION: "r"
         run: |
           export ARCH=arm64
-          export CROSS_COMPILE="$RUNNER_TEMP/toolchain/bin/aarch64-linux-android-"
-          make ARCH=arm64 exynos7885-a30_defconfig
-          make ARCH=arm64 HOSTCFLAGS="-fcommon -w" -j2 Image
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/.toolchain/bin/aarch64-linux-android-"
+          export KBUILD_BUILD_USER=oc
+          export KBUILD_BUILD_HOST=github
+          export KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC"
+
+          if [ -d out ] && [ -f build-meta.json ]; then
+            echo "Cached out/ found; normalizing cached output timestamps"
+            find out \( -type f -o -type l \) -exec touch -h -d '@978307200' {} +
+          fi
+          python3 scripts/ci_incremental_mtimes.py
+
+          if [ ! -f out/.config ]; then
+            make O=out ARCH=arm64 exynos7885-a30_defconfig
+          fi
+          make O=out ARCH=arm64 HOSTCFLAGS="-fcommon -w" -j2 Image
 
       - name: Verify image
         run: |
-          ls -lh arch/arm64/boot/Image
-          sha256sum arch/arm64/boot/Image
-          file arch/arm64/boot/Image || true
+          ls -lh out/arch/arm64/boot/Image
+          sha256sum out/arch/arm64/boot/Image
+          file out/arch/arm64/boot/Image || true
 
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
         with:
           name: a30-kernel-Image
-          path: arch/arm64/boot/Image
+          path: out/arch/arm64/boot/Image
           if-no-files-found: error
